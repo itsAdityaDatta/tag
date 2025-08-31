@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Controller</title>
+</head>
+<body>
+<h1>Controller</h1>
+<p>Move your phone to control your player</p>
+
+<script src="https://cdn.ably.com/lib/ably.min-1.js"></script>
+<script>
+const urlParams = new URLSearchParams(window.location.search);
+const roomCode = urlParams.get('room');
+const ably = new Ably.Realtime('iMRhBw.ORWWWA:N6u9Xzu8VVupuLLhZgkGNDrKGSQPP7xr3wcI3gw53oI'); // replace with your key
+const channel = ably.channels.get(roomCode);
+
+// Generate unique ID for this player
+const playerId = 'player-' + Math.floor(Math.random() * 100000);
+
+// Notify server of new player
+channel.publish('player-join', { id: playerId });
+
+window.addEventListener('deviceorientation', (e) => {
+    channel.publish('player-move', {
+        id: playerId,
+        beta: e.beta,
+        gamma: e.gamma
+    });
+});
+</script>
+</body>
+</html>

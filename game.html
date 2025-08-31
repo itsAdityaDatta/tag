@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tag Game</title>
+<script src="https://cdn.jsdelivr.net/npm/phaser@3.60.0/dist/phaser.js"></script>
+<script src="https://cdn.ably.com/lib/ably.min-1.js"></script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<h1>Tag Game</h1>
+<div id="gameContainer"></div>
+<h3>Scoreboard</h3>
+<ul id="scoreboard"></ul>
+<h3 id="timer">Time left: 60</h3>
+<h3 id="winner"></h3>
+
+<script>
+const urlParams = new URLSearchParams(window.location.search);
+const roomCode = urlParams.get('room');
+const ably = new Ably.Realtime('iMRhBw.ORWWWA:N6u9Xzu8VVupuLLhZgkGNDrKGSQPP7xr3wcI3gw53oI'); // replace with your key
+const channel = ably.channels.get(roomCode);
+
+const players = {};
+const colors = [0xff0000,0x00ff00,0x0000ff,0xffff00,0xff00ff,0x00ffff];
+let itPlayer = null;
+let gameDuration = 60; // seconds
+
+const config = {
+    type: Phaser.AUTO,
+    width: 800,
+    height: 600,
+    parent: 'gameContainer',
+    physics: { default: 'arcade' },
+    scene: { preload, create, update }
+};
+const game = new Phaser.Game(config);
+
+function preload() {}
+
+function create() {
+    channel.subscribe('player-join', (msg) => {
+        const id = msg.data.id;
+        if (!players[id]) {
+            const color = colors[Object.keys(players).length % colors.length];
+            const x = Phaser.Math.Between(50, 750);
+            const y = Phaser.Math.Between(50, 550);
+            players[id] = this.add.circle(x, y, 20, color);
+            players[id].score = 0;
+
+            if (!itPlayer) {
+                itPlayer = id;
+                players[id].fillColor = 0xffffff;
+            }
+        }
+    });
+
+    channel.subscribe('player-move', (msg) => {
+        const data = msg.data;
+        const player = players[data.id];
+        if (!player) return;
+
+        // Smooth interpolation for movement
+        const targetX = Phaser.Math.Clamp(player.x + data.gamma/5, 0, 800);
+        const targetY = Phaser.Math.Clamp(player.y + data.beta/5, 0, 600);
+        player.x = Phaser.Math.Interpolation.Linear([player.x, targetX], 0.3);
+        player.y = Phaser.Math.Interpolation.Linear([player.y, targetY], 0.3);
+    });
+
+    // Timer countdown
+    this.time.addEvent({
+        delay: 1000,
+        callback: () => {
+            gameDuration--;
+            document.getElementById('timer').innerText = `Time left: ${gameDuration}`;
+            if (gameDuration <= 0) {
+                declareWinner();
+                this.scene.pause();
+            }
+        },
+        loop: true
+    });
+}
+
+function update() {
+    if (!itPlayer) return;
+    const it = players[itPlayer];
+    for (const id in players) {
+        if (id === itPlayer) continue;
+        const p = players[id];
+        if (Phaser.Math.Distance.Between(it.x,it.y,p.x,p.y) < 30) {
+            // Tag happens
+            itPlayer = id;
+            it.fillColor = colors[Object.keys(players).indexOf(itPlayer) % colors.length];
+            p.fillColor = 0xffffff;
+            p.score += 1;
+        }
+    }
+    updateScoreboard();
+}
+
+function updateScoreboard() {
+    const sb = document.getElementById('scoreboard');
+    sb.innerHTML = '';
+    for (const id in players) {
+        const li = document.createElement('li');
+        li.innerText = `${id}: ${players[id].score || 0}`;
+        sb.appendChild(li);
+    }
+}
+
+function declareWinner() {
+    let maxScore = -1, winner = '';
+    for (const id in players) {
+        if (players[id].score > maxScore) {
+            maxScore = players[id].score;
+            winner = id;
+        }
+    }
+    document.getElementById('winner').innerText = `Winner: ${winner} with ${maxScore} tags!`;
+}
+</script>
+</body>
+</html>

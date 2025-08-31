@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tag Game - Join Room</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<h1>Tag Game</h1>
+<input type="text" id="roomInput" placeholder="Enter room code">
+<button id="joinBtn">Join Room</button>
+
+<script>
+document.getElementById('joinBtn').addEventListener('click', () => {
+    const roomCode = document.getElementById('roomInput').value.trim();
+    if (!roomCode) return alert("Enter a room code");
+
+    // Detect mobile or desktop
+    if (/Mobi|Android/i.test(navigator.userAgent)) {
+        window.location.href = `controller.html?room=${roomCode}`;
+    } else {
+        window.location.href = `game.html?room=${roomCode}`;
+    }
+});
+</script>
+</body>
+</html>
